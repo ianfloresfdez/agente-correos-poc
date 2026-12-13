@@ -27,6 +27,20 @@ Todo funciona en local, con herramientas open source y un modelo de IA gratuito.
 - **Trazas**: cada ejecución queda registrada paso a paso en Langfuse, con qué entró, qué decidió, por qué, cuánto tardó y cuánto costó.
 - **Kill switch**: un botón en la ficha del agente lo detiene al instante. El agente deja de procesar y los correos pendientes se quedan intactos en el buzón. Se reactiva con un comando.
 
+## Capturas
+
+**Catálogo de agentes** (LiteLLM): uno activo con su gasto y otro planificado, sin acceso a la IA.
+![Catálogo de agentes](docs/capturas/1-catalogo-agentes.jpg)
+
+**Ficha del agente con su llave y el kill switch.**
+![Ficha y kill switch](docs/capturas/2-ficha-kill-switch.jpg)
+
+**Trazas** (Langfuse): una por correo procesado.
+![Trazas](docs/capturas/3-trazas.jpg)
+
+**Detalle de una decisión**: el correo que mezcla factura y pedido. La IA lo clasifica con confianza 0.6 y explica por qué, así que va a revisión humana. También se ven el tiempo y el coste.
+![Decisión explicada](docs/capturas/4-traza-decision.jpg)
+
 ## Qué cubre de la plataforma de gobierno
 
 | Necesidad | Cómo se resuelve |
