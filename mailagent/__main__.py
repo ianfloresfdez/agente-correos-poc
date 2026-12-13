@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import dashboard, pipeline, registro
+from . import pipeline, registro
 
 p = argparse.ArgumentParser(description="PoC agente de correos -> ERP")
 p.add_argument("--input", type=Path, default=Path("samples"))
@@ -21,5 +21,4 @@ traces = pipeline.process(args.input, args.out, callbacks=[CallbackHandler()])
 get_client().flush()
 for t in traces:
     print(f"{t['decision']:9} {t['category']:12} {t['confidence']:.2f}  {t['subject']}")
-dashboard.build(args.out / "traces.jsonl", args.out / "dashboard.html")
-print(f"\n{len(traces)} correos procesados. Dashboard: {args.out / 'dashboard.html'} · Trazas: {registro.LANGFUSE_URL}")
+print(f"\n{len(traces)} correos procesados.\nAgentes y gasto: {registro.LITELLM_URL}/ui (pestaña Agents) · Trazas: {registro.LANGFUSE_URL}")

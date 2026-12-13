@@ -39,29 +39,38 @@ def _post(url: str, body: dict, headers: dict) -> dict:
         return json.loads(r.read() or b"{}")
 
 
-def litellm_key_info(key: str) -> dict:
-    req = urllib.request.Request(f"{LITELLM_URL}/key/info?key={key}", headers={"Authorization": f"Bearer {LITELLM_MASTER_KEY}"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())["info"]
-
-
 def register() -> None:
+    """Da de alta cada card en la pestaña Agents de LiteLLM y, si está aprobada, le crea una key vinculada."""
+    admin = {"Authorization": f"Bearer {LITELLM_MASTER_KEY}"}
+    with urllib.request.urlopen(urllib.request.Request(f"{LITELLM_URL}/v1/agents", headers=admin), timeout=10) as r:
+        existing = {a["agent_name"]: a["agent_id"] for a in json.loads(r.read())}
     keys = load_keys()
     for card in load_cards():
         gov = governance(card)
-        if gov["estado"] != "aprobado":
+        approved = gov["estado"] == "aprobado"
+        if gov["id"] not in existing:
+            existing[gov["id"]] = _post(f"{LITELLM_URL}/v1/agents", {
+                "agent_name": gov["id"],
+                "agent_card_params": card,
+                "enabled": approved,
+                "object_permission": {"models": gov["modelos_permitidos"]},
+            }, admin)["agent_id"]
+            print(f"- {gov['id']}: dado de alta en LiteLLM ({'activo' if approved else gov['estado']})")
+        if not approved:
             print(f"- {gov['id']}: {gov['estado']}, sin key")
-        elif gov["id"] in keys:
-            print(f"- {gov['id']}: ya registrado")
+            continue
+        budget = {
+            "agent_id": existing[gov["id"]],  # el gasto de la key se atribuye al agente en la pestaña Agents
+            "models": gov["modelos_permitidos"],
+            "max_budget": gov["presupuesto_mensual_eur"],  # shortcut: LiteLLM cuenta en USD; para la demo 1 USD ≈ 1 €
+            "budget_duration": "30d",
+            "metadata": {"responsable": gov["responsable"], "riesgo": gov["riesgo_eu_ai_act"]},
+        }
+        if gov["id"] in keys:  # re-aplica la card por si cambió el presupuesto o los modelos
+            _post(f"{LITELLM_URL}/key/update", {"key": keys[gov["id"]], **budget}, admin)
+            print(f"- {gov['id']}: key actualizada")
         else:
-            res = _post(f"{LITELLM_URL}/key/generate", {
-                "key_alias": gov["id"],
-                "models": gov["modelos_permitidos"],
-                "max_budget": gov["presupuesto_mensual_eur"],  # shortcut: LiteLLM cuenta en USD; para la demo 1 USD ≈ 1 €
-                "budget_duration": "30d",
-                "metadata": {"responsable": gov["responsable"], "riesgo": gov["riesgo_eu_ai_act"]},
-            }, {"Authorization": f"Bearer {LITELLM_MASTER_KEY}"})
-            keys[gov["id"]] = res["key"]
+            keys[gov["id"]] = _post(f"{LITELLM_URL}/key/generate", {"key_alias": gov["id"], **budget}, admin)["key"]
             print(f"- {gov['id']}: key creada, presupuesto {gov['presupuesto_mensual_eur']} / 30 días")
     KEYS_FILE.write_text(json.dumps(keys, indent=2))
     _langfuse_price()
