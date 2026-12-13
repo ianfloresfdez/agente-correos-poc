@@ -1,6 +1,7 @@
 """Registro de agentes: cards A2A en agents/ + una key de LiteLLM por agente aprobado.
 Sin card aprobada no hay key, y sin key el agente no puede llamar al LLM."""
 import base64
+import hashlib
 import json
 import urllib.request
 from pathlib import Path
@@ -33,8 +34,8 @@ def agent_key(agent_id: str) -> str:
     return key
 
 
-def _post(url: str, body: dict, headers: dict) -> dict:
-    req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
+def _post(url: str, body: dict, headers: dict, method: str = "POST") -> dict:
+    req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **headers}, method=method)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read() or b"{}")
 
@@ -72,6 +73,13 @@ def register() -> None:
         else:
             keys[gov["id"]] = _post(f"{LITELLM_URL}/key/generate", {"key_alias": gov["id"], **budget}, admin)["key"]
             print(f"- {gov['id']}: key creada, presupuesto {gov['presupuesto_mensual_eur']} / 30 días")
+        # Kill switch: LiteLLM solo llama a un webhook; lo apuntamos a su propio /key/block para que corte la key del agente.
+        _post(f"{LITELLM_URL}/v1/agents/{existing[gov['id']]}", {"kill_switch": {
+            "url": "http://localhost:4000/key/block",  # visto desde dentro del contenedor de LiteLLM
+            "body": {"key": hashlib.sha256(keys[gov["id"]].encode()).hexdigest()},  # hash, no la key en claro
+            "auth": {"type": "bearer", "token": LITELLM_MASTER_KEY},  # shortcut: master key; en real, una key solo para /key/block
+        }}, admin, "PATCH")
+        print(f"- {gov['id']}: kill switch conectado")
     KEYS_FILE.write_text(json.dumps(keys, indent=2))
     _langfuse_price()
 
@@ -87,5 +95,23 @@ def _langfuse_price() -> None:
     print("- precio del modelo 'clasificador' registrado en Langfuse")
 
 
+def kill(agent_id: str) -> None:
+    """Dispara el kill switch del agente (lo mismo que el botón de la UI de LiteLLM)."""
+    admin = {"Authorization": f"Bearer {LITELLM_MASTER_KEY}"}
+    with urllib.request.urlopen(urllib.request.Request(f"{LITELLM_URL}/v1/agents", headers=admin), timeout=10) as r:
+        litellm_id = next(a["agent_id"] for a in json.loads(r.read()) if a["agent_name"] == agent_id)
+    _post(f"{LITELLM_URL}/v1/agents/{litellm_id}/kill_switch", {}, admin)
+    print(f"Kill switch disparado: la key de '{agent_id}' está bloqueada")
+
+
+def reactivate(agent_id: str) -> None:
+    _post(f"{LITELLM_URL}/key/unblock", {"key": agent_key(agent_id)}, {"Authorization": f"Bearer {LITELLM_MASTER_KEY}"})
+    print(f"'{agent_id}' reactivado")
+
+
 if __name__ == "__main__":
-    register()
+    import sys
+    # python -m mailagent.registro                       -> registrar
+    # python -m mailagent.registro kill <agente>         -> disparar kill switch
+    # python -m mailagent.registro reactivar <agente>    -> desbloquear
+    {"kill": kill, "reactivar": reactivate}[sys.argv[1]](sys.argv[2]) if len(sys.argv) > 2 else register()

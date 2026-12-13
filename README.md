@@ -1,73 +1,70 @@
-# PoC: agente de correos → ERP con plataforma de gobierno de agentes
+# Agente de correos → ERP, con gobierno de agentes
 
-Un agente que **lee correos, los clasifica con un LLM y sube el correo con sus adjuntos a un ERP**, dentro de una **plataforma de gobierno** con registro de agentes, control de gasto, trazabilidad y explicabilidad.
+Prueba de concepto de un agente de IA que **lee los correos de un buzón, los clasifica y sube cada correo con sus adjuntos al ERP**. Lo importante no es solo el agente, sino **la plataforma que lo controla**: quién es cada agente, qué puede hacer, cuánto gasta, por qué decide lo que decide y cómo se para si algo va mal.
 
-Stack 100 % open source y local, con coste 0 €:
+Todo funciona en local, con herramientas open source y un modelo de IA gratuito.
 
-| Pieza | Para qué |
+## Cómo funciona
+
+```
+ 1. ALTA            2. TRABAJO                          3. CONTROL
+ ─────────          ──────────                          ──────────
+ Ficha del    ──►   Correo ──► IA clasifica ──► ¿Seguro?  Gasto por agente  (LiteLLM)
+ agente             y explica por qué            │  sí ──► ERP   Traza de cada paso (Langfuse)
+ (aprobada)                                      │  no ──► Revisión humana
+     │                                                         Presupuesto que se corta solo
+     └──► Catálogo de agentes + llave con presupuesto          Kill switch: parar al instante
+```
+
+**1. Alta del agente.** Cada agente tiene una **ficha** (`agents/*.json`): qué hace, quién es el responsable, a qué datos accede, su nivel de riesgo y su presupuesto. La ficha usa el estándar abierto A2A. Al registrarla, el agente aparece en el **catálogo de agentes** (pestaña *Agents* de LiteLLM). Solo si está **aprobada** recibe una **llave** para usar la IA, con su presupuesto. Un agente sin aprobar sale en el catálogo, pero no puede hacer nada.
+
+**2. Trabajo.** Por cada correo, el agente lo lee, la IA lo clasifica (factura, pedido, reclamación, RRHH u otros) y **explica el motivo**:
+- Si está seguro, el correo y sus adjuntos van al **ERP**, en la carpeta de su categoría.
+- Si duda, si es "otros" o si algo falla, va a una **bandeja de revisión humana**. Nunca se pierde un correo.
+
+**3. Control.**
+- **Gasto**: cada llamada a la IA pasa por un gateway (LiteLLM) que apunta el gasto en la cuenta del agente. Si agota su presupuesto, el gateway le corta el acceso solo.
+- **Trazas**: cada ejecución queda registrada paso a paso en Langfuse, con qué entró, qué decidió, por qué, cuánto tardó y cuánto costó.
+- **Kill switch**: un botón en la ficha del agente lo detiene al instante. El agente deja de procesar y los correos pendientes se quedan intactos en el buzón. Se reactiva con un comando.
+
+## Qué cubre de la plataforma de gobierno
+
+| Necesidad | Cómo se resuelve |
 |---|---|
-| **LangGraph** | El agente como grafo: `leer → clasificar → ERP / revisión humana` |
-| **LiteLLM** | Gateway LLM: una key por agente, modelos permitidos y presupuesto que se corta solo |
-| **Langfuse** | Trazas de cada ejecución, tokens, coste, latencia y calidad |
-| **Agent cards A2A** (`agents/*.json`) | La ficha de cada agente en un estándar abierto, ampliada con campos de gobierno. Se registran en la pestaña **Agents** de LiteLLM |
-| **Ollama** (gemma4:12b) | Modelo local gratuito. Se cambia por Azure OpenAI o Claude solo en `litellm/config.yaml` |
+| **Inventario** | Catálogo con la ficha de cada agente, activo o planificado |
+| **Trazabilidad** | Cada correo es una traza en Langfuse, ligada a su agente |
+| **Observabilidad** | Tiempos, errores y volumen por agente (Langfuse y LiteLLM) |
+| **Explicabilidad** | La IA justifica cada decisión y el motivo se guarda |
+| **Control del gasto** | Presupuesto por agente que se corta automáticamente |
+| **Seguridad** | Sin aprobación no hay llave; kill switch; el correo se trata como dato, nunca como instrucciones |
+| **Supervisión humana** | Los casos dudosos siempre los revisa una persona |
 
-## Arrancarlo
+## Probarlo
 
-Requisitos: Docker Desktop, Ollama con `gemma4:12b` y Python 3.10 o superior.
+Requisitos: Docker Desktop, Ollama con el modelo `gemma4:12b` y Python 3.10 o superior.
 
 ```powershell
-docker compose up -d                         # LiteLLM :4000 y Langfuse :3100
+docker compose up -d
 python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python -m mailagent.registro # da de alta las cards en LiteLLM y crea la key de cada agente aprobado
-.\.venv\Scripts\python -m mailagent          # procesa samples/
-.\.venv\Scripts\python -m unittest -v        # tests (no necesitan Docker ni LLM)
+.\.venv\Scripts\python -m mailagent.registro                              # alta de los agentes
+.\.venv\Scripts\python -m mailagent                                       # procesar los correos de samples/
+.\.venv\Scripts\python -m mailagent.registro kill agente-correos-erp      # parar el agente
+.\.venv\Scripts\python -m mailagent.registro reactivar agente-correos-erp # volver a activarlo
 ```
 
-- **Registro de agentes y gasto por agente**: http://localhost:4000/ui, pestaña **Agents** (usuario `admin`, contraseña `admin`)
-- **Trazas y motivo de cada decisión**: http://localhost:3100 (usuario `admin@demo.local`, contraseña `admin1234`)
+| Dónde mirar | Qué se ve | Acceso de demo |
+|---|---|---|
+| http://localhost:4000/ui → *Agentic → Agents* | Catálogo, fichas, gasto, kill switch | `admin` / `admin` |
+| http://localhost:3100 | Trazas de cada correo y motivo de cada decisión | `admin@demo.local` / `admin1234` |
+| Carpeta `out/` | El "ERP" (`erp/`) y la bandeja de revisión (`revision/`) | |
 
-## Cómo funciona el gobierno
+**Qué es de demo:** los correos son ficheros de ejemplo (en real, Microsoft Graph). El ERP es una carpeta (en real, su API). El coste es simulado, porque el modelo local es gratis. Las contraseñas son de prueba.
 
-```
-agents/*.json (card A2A + ficha de gobierno, aprobada por PR)
-      │  estado = aprobado
-      ▼
-mailagent.registro ──► LiteLLM Agents: agente con su card (activo solo si está aprobado)
-                      └► key vinculada al agente (modelos permitidos + presupuesto 30 días)
-                                    │
-Correo ──► LangGraph: leer → clasificar (LLM vía LiteLLM con su key) → ERP | revisión humana
-                │                                                    
-                └──► Langfuse: traza de cada paso, tokens, coste, motivo de la decisión
-```
+## Otras propuestas
 
-- **Sin card aprobada no hay key**, y sin key el agente no puede llamar al LLM. El agente "Validación de facturas" está `planificado`: aparece en la pestaña Agents, desactivado y sin key.
-- **Gasto por agente**: cada key está vinculada a su agente, así que la pestaña Agents muestra el gasto y la actividad de cada uno.
-- **Presupuesto**: cuando el agente agota el suyo, LiteLLM rechaza las llamadas y los correos van a revisión humana. No se pierde ninguno.
-- **Revisión humana**: va a revisión todo correo con confianza menor de 0.7, de categoría "otros" o en el que el LLM haya fallado.
-- **Explicabilidad**: cada decisión guarda su motivo, que se ve en Langfuse y en `out/traces.jsonl`.
-- **Seguridad**: el correo se pasa al LLM delimitado y marcado como dato, no como instrucciones. El agente no tiene herramientas, solo devuelve JSON validado. Los nombres de los adjuntos se limpian para que no puedan escribir fuera de su carpeta.
-- **Coste**: con Ollama es 0 €, así que `litellm/config.yaml` usa un **precio simulado** para que el control de gasto se vea en la demo.
-
-## Qué es simulado y cómo pasaría a producción
-
-| En la PoC | En producción |
-|---|---|
-| Ficheros `.eml` en `samples/` | Microsoft Graph Mail API (webhooks o delta query) |
-| Ollama local | Azure OpenAI o Claude, cambiando solo `litellm/config.yaml` |
-| Carpeta `out/erp/` | API del ERP |
-| Secretos de demo en `docker-compose.yml` | Gestor de secretos (Key Vault) y SSO |
-| Cards en git + pestaña Agents de LiteLLM | Igual, con identidad Entra ID por agente (LiteLLM lo soporta) y SSO |
-
-## Estructura
-
-```
-agents/                   agent cards A2A con la ficha de gobierno
-litellm/config.yaml       modelos disponibles y precio
-docker-compose.yml        LiteLLM + Langfuse
-mailagent/registro.py     cards → agentes y keys en LiteLLM; precio en Langfuse
-mailagent/classifier.py   prompt y salida estructurada
-mailagent/pipeline.py     grafo LangGraph
-samples/                  correos de ejemplo (ficticios)
-tests/
-```
+- **Todo Microsoft**: Azure AI Foundry para los agentes, Entra Agent ID para su identidad, Microsoft Agent 365 como catálogo y Azure API Management como gateway de gasto. Encaja con el ecosistema de la empresa y tiene soporte oficial, a cambio de licencias, dependencia del proveedor y productos aún muy nuevos.
+- **Power Automate (RPA low-code)**: el flujo de correo a ERP se monta muy rápido con sus conectores de Outlook. Sirve para un primer piloto, pero da menos control sobre trazas, coste y versiones, y la IA de AI Builder consume créditos.
+- **Mixto**: mantener LiteLLM y Langfuse como capa de gobierno independiente del proveedor, y usar modelos de Azure (Azure OpenAI o Claude en Foundry). Es el paso natural desde esta PoC: solo cambia `litellm/config.yaml`.
+- **Catálogo a escala**: con decenas de agentes y equipos, publicar las mismas fichas en un portal como Backstage, o en el AI Hub de LiteLLM.
+- **Cumplimiento (EU AI Act)**: si hacen falta evaluación de riesgos y auditorías formales, sumar una plataforma de gobierno de IA (Credo AI, IBM watsonx.governance…).
+- **Siguientes pasos de esta PoC**: conectar el buzón real con Microsoft Graph, medir la calidad de la clasificación con un conjunto de correos etiquetados en Langfuse, llevar la revisión humana a Teams y dar a cada agente su propia identidad de Entra ID (LiteLLM ya lo soporta).

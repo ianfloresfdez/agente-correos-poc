@@ -9,6 +9,7 @@ from email import policy
 from pathlib import Path
 from typing import TypedDict
 
+import openai
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 
@@ -54,8 +55,8 @@ def clasificar(state: State, config: RunnableConfig) -> State:
             state["subject"], state["body"], [n for n, _ in state["attachments"]], agent_key(AGENT_ID), config
         )
         return {**result.model_dump(), "usage": usage}
-    except PermissionError:
-        raise  # agente sin registrar: parar, no tiene sentido seguir
+    except (PermissionError, openai.AuthenticationError):
+        raise  # agente sin registrar o key bloqueada por el kill switch: parar del todo
     except Exception as e:  # LLM caído, presupuesto agotado, JSON roto... -> revisión humana, nunca se pierde el correo
         return {"category": "otros", "confidence": 0.0, "reason": f"Error del clasificador: {e}", "usage": {}}
 
@@ -109,11 +110,16 @@ def process(input_dir: Path, out_dir: Path, callbacks=None) -> list[dict]:
         if _already_done(out_dir, leer({"path": path})["msg_id"]):
             continue  # ya procesado: no duplicar en el ERP ni gastar LLM
         start = time.perf_counter()
-        s = graph.invoke({"path": path, "out": out_dir}, config={
-            "callbacks": callbacks or [],
-            "run_name": AGENT_ID,
-            "metadata": {"langfuse_session_id": run_id, "langfuse_tags": [AGENT_ID], "langfuse_user_id": AGENT_ID},
-        })
+        try:
+            s = graph.invoke({"path": path, "out": out_dir}, config={
+                "callbacks": callbacks or [],
+                "run_name": AGENT_ID,
+                "metadata": {"langfuse_session_id": run_id, "langfuse_tags": [AGENT_ID], "langfuse_user_id": AGENT_ID},
+            })
+        except openai.AuthenticationError as e:
+            # Kill switch: el correo actual y los siguientes se quedan sin tocar en el buzón
+            print(f"AGENTE DETENIDO (kill switch): {e}")
+            break
         traces.append({
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "run_id": run_id,

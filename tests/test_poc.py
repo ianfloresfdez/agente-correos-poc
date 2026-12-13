@@ -5,6 +5,9 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
+import openai
+
 from mailagent import pipeline, registro
 from mailagent.classifier import Classification
 
@@ -44,6 +47,14 @@ class PipelineTest(unittest.TestCase):
             traces = pipeline.process(SAMPLES, Path(tmp))
             self.assertTrue(all(t["decision"] == "revision" for t in traces))
             self.assertIn("Budget", traces[0]["reason"])
+
+    def test_kill_switch_stops_agent(self):
+        def blocked(*a, **k):
+            resp = httpx.Response(401, request=httpx.Request("POST", "http://x"))
+            raise openai.AuthenticationError("Key is blocked", response=resp, body=None)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(pipeline.classifier, "classify", blocked):
+            self.assertEqual(pipeline.process(SAMPLES, Path(tmp)), [])
+            self.assertFalse(any(Path(tmp).glob("erp/*")) or any(Path(tmp).glob("revision/*")))  # nada tocado
 
     def test_attachment_name_cannot_escape_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
