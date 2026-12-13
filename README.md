@@ -62,9 +62,12 @@ python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt
 
 ## Otras propuestas
 
-- **Todo Microsoft**: Azure AI Foundry para los agentes, Entra Agent ID para su identidad, Microsoft Agent 365 como catálogo y Azure API Management como gateway de gasto. Encaja con el ecosistema de la empresa y tiene soporte oficial, a cambio de licencias, dependencia del proveedor y productos aún muy nuevos.
-- **Power Automate (RPA low-code)**: el flujo de correo a ERP se monta muy rápido con sus conectores de Outlook. Sirve para un primer piloto, pero da menos control sobre trazas, coste y versiones, y la IA de AI Builder consume créditos.
-- **Mixto**: mantener LiteLLM y Langfuse como capa de gobierno independiente del proveedor, y usar modelos de Azure (Azure OpenAI o Claude en Foundry). Es el paso natural desde esta PoC: solo cambia `litellm/config.yaml`.
-- **Catálogo a escala**: con decenas de agentes y equipos, publicar las mismas fichas en un portal como Backstage, o en el AI Hub de LiteLLM.
-- **Cumplimiento (EU AI Act)**: si hacen falta evaluación de riesgos y auditorías formales, sumar una plataforma de gobierno de IA (Credo AI, IBM watsonx.governance…).
-- **Siguientes pasos de esta PoC**: conectar el buzón real con Microsoft Graph, medir la calidad de la clasificación con un conjunto de correos etiquetados en Langfuse, llevar la revisión humana a Teams y dar a cada agente su propia identidad de Entra ID (LiteLLM ya lo soporta).
+1. **Ecosistema agéntico de Microsoft.** El agente se construye en Azure AI Foundry (o en Copilot Studio si es low-code) y lee Outlook con Microsoft Graph. Cada agente tiene identidad propia en Entra Agent ID y aparece en Microsoft Agent 365 como catálogo, y Azure API Management controla el gasto.
+   - *A favor:* encaja con el ecosistema de la empresa, tiene soporte oficial y la seguridad va integrada con Entra ID.
+   - *En contra:* hay que pagar licencias, ata a Microsoft y varias piezas son aún muy nuevas.
+2. **RPA con Power Automate.** Un flujo con el conector de Outlook que clasifica con AI Builder y sube los documentos al ERP (con su conector o por HTTP).
+   - *A favor:* es lo más rápido para un primer piloto y lo puede mantener alguien no técnico.
+   - *En contra:* da poco control sobre trazas, versiones y coste, la IA consume créditos y no escala bien como base de una plataforma de gobierno para muchos agentes.
+3. **Python + Microsoft Graph con gobierno propio (evolución de esta PoC).** El agente en Python lee Outlook con Graph (librería oficial `msgraph-sdk`), y LiteLLM y Langfuse hacen de capa de gobierno común para todos los agentes. Los modelos pueden ser de Azure (Azure OpenAI o Claude en Foundry) cambiando solo `litellm/config.yaml`.
+   - *A favor:* control total sobre trazabilidad, explicabilidad y gasto, con un gobierno que sirve para cualquier agente futuro, sea de Microsoft o no.
+   - *En contra:* hay que desarrollarlo y mantenerlo en código, y operar LiteLLM y Langfuse (o usar sus versiones cloud).
