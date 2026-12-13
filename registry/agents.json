@@ -1,0 +1,26 @@
+[
+  {
+    "id": "agente-correos-erp",
+    "nombre": "Agente de correos → ERP",
+    "estado": "activo",
+    "responsable": "Ian Flores",
+    "proposito": "Clasificar correos entrantes y subirlos con sus adjuntos al ERP",
+    "datos_y_permisos": "Lectura de un buzón compartido (Graph Mail.Read restringido); escritura en ERP",
+    "modelo": "rules-v1 (sustituible por LLM)",
+    "riesgo": "medio",
+    "supervision_humana": "Sí, si confianza < 0.7",
+    "presupuesto_mensual_eur": 50
+  },
+  {
+    "id": "agente-facturas-validacion",
+    "nombre": "Validación de facturas (ejemplo)",
+    "estado": "planificado",
+    "responsable": "Por definir",
+    "proposito": "Comprobar facturas contra pedidos del ERP",
+    "datos_y_permisos": "Lectura ERP",
+    "modelo": "Por definir",
+    "riesgo": "alto",
+    "supervision_humana": "Sí",
+    "presupuesto_mensual_eur": 100
+  }
+]

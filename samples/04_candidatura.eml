@@ -1,0 +1,22 @@
+From: candidata@correo-demo.es
+To: buzon@empresa-demo.es
+Subject: Candidatura vacante analista
+Message-ID: <04_candidatura.eml@demo>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============7257695867542520508=="
+
+--===============7257695867542520508==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Os envío mi currículum para la vacante publicada.
+
+--===============7257695867542520508==
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="cv.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjQgZGVtbw==
+
+--===============7257695867542520508==--
