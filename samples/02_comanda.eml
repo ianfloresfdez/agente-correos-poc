@@ -3,16 +3,16 @@ To: buzon@empresa-demo.es
 Subject: Nova comanda 4471
 Message-ID: <02_comanda.eml@demo>
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="===============1180824195833825426=="
+Content-Type: multipart/mixed; boundary="===============3759328298138936629=="
 
---===============1180824195833825426==
+--===============3759328298138936629==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
 Bon dia, us enviem la comanda 4471. Entrega prevista la setmana vinent. Pedid=
 o adjunto.
 
---===============1180824195833825426==
+--===============3759328298138936629==
 Content-Type: application/octet-stream
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="comanda_4471.xlsx"
@@ -20,4 +20,4 @@ MIME-Version: 1.0
 
 ZGVtbw==
 
---===============1180824195833825426==--
+--===============3759328298138936629==--

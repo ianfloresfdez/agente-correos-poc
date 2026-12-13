@@ -1,54 +1,73 @@
-# PoC: agente de correos → ERP con capa de gobierno
+# PoC: agente de correos → ERP con plataforma de gobierno de agentes
 
-Prueba de concepto de un agente que **lee correos, los clasifica y sube el correo con sus adjuntos a un ERP**, dentro de una **plataforma de gobierno de agentes** (registro, trazabilidad, explicabilidad, control de gasto).
+Un agente que **lee correos, los clasifica con un LLM y sube el correo con sus adjuntos a un ERP**, dentro de una **plataforma de gobierno** con registro de agentes, control de gasto, trazabilidad y explicabilidad.
 
-Coste: 0 €. Solo Python estándar (3.10+), sin dependencias ni cuentas.
+Stack 100 % open source y local, con coste 0 €:
 
-## Probarlo
+| Pieza | Para qué |
+|---|---|
+| **LangGraph** | El agente como grafo: `leer → clasificar → ERP / revisión humana` |
+| **LiteLLM** | Gateway LLM: una key por agente, modelos permitidos y presupuesto que se corta solo |
+| **Langfuse** | Trazas de cada ejecución, tokens, coste, latencia y calidad |
+| **Agent cards A2A** (`agents/*.json`) | La ficha de cada agente en un estándar abierto, ampliada con campos de gobierno |
+| **Ollama** (gemma4:12b) | Modelo local gratuito. Se cambia por Azure OpenAI o Claude solo en `litellm/config.yaml` |
+
+## Arrancarlo
+
+Requisitos: Docker Desktop, Ollama con `gemma4:12b` y Python 3.10 o superior.
 
 ```powershell
-python samples/make_samples.py   # genera 6 correos .eml de ejemplo
-python -m mailagent              # procesa y genera out/dashboard.html
-python -m unittest -v            # tests
+docker compose up -d                         # LiteLLM :4000 y Langfuse :3100
+python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python -m mailagent.registro # crea la key de LiteLLM de cada agente aprobado
+.\.venv\Scripts\python -m mailagent          # procesa samples/ y genera out/dashboard.html
+.\.venv\Scripts\python -m unittest -v        # tests (no necesitan Docker ni LLM)
 ```
 
-Abre `out/dashboard.html` para ver el registro de agentes y las trazas.
+- **Registro de agentes**: `out/dashboard.html`
+- **Trazas**: http://localhost:3100 (usuario `admin@demo.local`, contraseña `admin1234`)
+- **Gasto y keys**: http://localhost:4000/ui (usuario `admin`, contraseña `admin`)
 
-## Qué hace
+## Cómo funciona el gobierno
 
 ```
-Correo (.eml)  →  Clasificador  →  confianza ≥ 0.7 ?  →  sí: ERP (out/erp/<categoría>/)
-                     │                                   no: revisión humana (out/revision/)
-                     └──────── traza de cada decisión ──→  out/traces.jsonl  →  dashboard
+agents/*.json (card A2A + ficha de gobierno, aprobada por PR)
+      │  estado = aprobado
+      ▼
+mailagent.registro ──► LiteLLM: key por agente (modelos permitidos + presupuesto 30 días)
+                                    │
+Correo ──► LangGraph: leer → clasificar (LLM vía LiteLLM con su key) → ERP | revisión humana
+                │                                                    
+                └──► Langfuse: traza de cada paso, tokens, coste, motivo de la decisión
 ```
 
-- **Clasificación con motivo**: cada decisión guarda la categoría, la confianza y el motivo (explicabilidad).
-- **Revisión humana**: si la confianza es baja, el correo no va al ERP.
-- **Idempotencia**: si un correo ya se ha procesado, no se vuelve a subir.
-- **Trazas**: agente, ejecución, modelo, tokens, coste y duración de cada correo.
-- **Registro de agentes** (`registry/agents.json`): una ficha por agente con su responsable, propósito, datos, riesgo, supervisión y presupuesto.
-- **Seguridad básica**: los nombres de los adjuntos vienen del remitente y se limpian para que no puedan escribir fuera de su carpeta.
+- **Sin card aprobada no hay key**, y sin key el agente no puede llamar al LLM. El agente "Validación de facturas" está `planificado` y por eso no tiene key.
+- **Presupuesto**: cuando el agente agota el suyo, LiteLLM rechaza las llamadas y los correos van a revisión humana. No se pierde ninguno.
+- **Revisión humana**: va a revisión todo correo con confianza menor de 0.7, de categoría "otros" o en el que el LLM haya fallado.
+- **Explicabilidad**: cada decisión guarda su motivo (dashboard y Langfuse).
+- **Seguridad**: el correo se pasa al LLM delimitado y marcado como dato, no como instrucciones. El agente no tiene herramientas, solo devuelve JSON validado. Los nombres de los adjuntos se limpian para que no puedan escribir fuera de su carpeta.
+- **Coste**: con Ollama es 0 €, así que `litellm/config.yaml` usa un **precio simulado** para que el control de gasto se vea en la demo.
 
 ## Qué es simulado y cómo pasaría a producción
 
-| En la PoC | En producción (ecosistema Microsoft) |
+| En la PoC | En producción |
 |---|---|
-| Ficheros `.eml` en `samples/` | **Microsoft Graph** Mail API (webhooks o delta query), app de Entra ID con `Mail.Read` limitada al buzón |
-| Clasificador por palabras clave (`rules-v1`) | LLM (Azure OpenAI o Claude en **Azure AI Foundry**) con salida JSON: categoría, confianza y motivo |
+| Ficheros `.eml` en `samples/` | Microsoft Graph Mail API (webhooks o delta query) |
+| Ollama local | Azure OpenAI o Claude, cambiando solo `litellm/config.yaml` |
 | Carpeta `out/erp/` | API del ERP |
-| `traces.jsonl` | **OpenTelemetry** → Foundry observability / Application Insights |
-| `cost_eur = 0` | Tokens medidos en **Azure API Management** (AI gateway), con presupuesto por agente |
-| `registry/agents.json` + dashboard HTML | **Entra Agent ID** + **Microsoft Agent 365** como registro oficial; Power BI para coste y uso |
-
-Para cambiar el clasificador basta con sustituir `classify()` en `mailagent/classifier.py`: devuelve el mismo objeto `Classification`.
+| Secretos de demo en `docker-compose.yml` | Gestor de secretos (Key Vault) y SSO |
+| Cards en git + dashboard HTML | Las mismas cards en un catálogo (Backstage o Agent 365) |
 
 ## Estructura
 
 ```
-mailagent/classifier.py   clasificación (sustituible por LLM)
-mailagent/pipeline.py     leer → clasificar → ERP/revisión → traza
-mailagent/dashboard.py    registro de agentes + trazas en HTML
-registry/agents.json      fichas de los agentes
+agents/                   agent cards A2A con la ficha de gobierno
+litellm/config.yaml       modelos disponibles y precio
+docker-compose.yml        LiteLLM + Langfuse
+mailagent/registro.py     cards → keys de LiteLLM; precio en Langfuse
+mailagent/classifier.py   prompt y salida estructurada
+mailagent/pipeline.py     grafo LangGraph
+mailagent/dashboard.py    registro de agentes en HTML
 samples/                  correos de ejemplo (ficticios)
-tests/                    tests
+tests/
 ```

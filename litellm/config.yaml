@@ -1,0 +1,14 @@
+model_list:
+  # Los agentes piden "clasificador"; qué modelo hay detrás se decide aquí, no en el código.
+  - model_name: clasificador
+    litellm_params:
+      model: ollama_chat/gemma4:12b
+      api_base: http://host.docker.internal:11434
+      # Precio simulado (≈ un modelo pequeño de pago) para que el control de gasto se vea en la demo.
+      # Con Ollama el coste real es 0 €. En producción se quita y LiteLLM usa el precio real del modelo.
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL

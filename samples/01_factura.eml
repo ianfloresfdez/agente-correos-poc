@@ -3,16 +3,16 @@ To: buzon@empresa-demo.es
 Subject: Factura F-2026-118
 Message-ID: <01_factura.eml@demo>
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="===============9131972950649682079=="
+Content-Type: multipart/mixed; boundary="===============8302852415432188962=="
 
---===============9131972950649682079==
+--===============8302852415432188962==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
 Adjuntamos la factura F-2026-118. Importe: 1.240,00 =E2=82=AC IVA incluido. V=
 encimiento: 30 d=C3=ADas.
 
---===============9131972950649682079==
+--===============8302852415432188962==
 Content-Type: application/octet-stream
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="factura_F-2026-118.pdf"
@@ -20,4 +20,4 @@ MIME-Version: 1.0
 
 JVBERi0xLjQgZGVtbw==
 
---===============9131972950649682079==--
+--===============8302852415432188962==--

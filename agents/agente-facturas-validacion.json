@@ -1,0 +1,39 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Validación de facturas (ejemplo)",
+  "description": "Comprueba que cada factura recibida cuadra con su pedido en el ERP.",
+  "url": "http://localhost/agents/agente-facturas-validacion",
+  "version": "0.0.1",
+  "provider": {"organization": "Demo", "url": "https://example.com"},
+  "capabilities": {
+    "streaming": false,
+    "extensions": [
+      {
+        "uri": "https://example.com/a2a/ext/gobierno/v1",
+        "description": "Ficha de gobierno del agente",
+        "required": false,
+        "params": {
+          "id": "agente-facturas-validacion",
+          "estado": "planificado",
+          "responsable": "Por definir",
+          "datos_y_permisos": "Lectura ERP",
+          "modelos_permitidos": ["clasificador"],
+          "riesgo_eu_ai_act": "limitado",
+          "supervision_humana": "Sí",
+          "presupuesto_mensual_eur": 10
+        }
+      }
+    ]
+  },
+  "defaultInputModes": ["application/pdf"],
+  "defaultOutputModes": ["application/json"],
+  "skills": [
+    {
+      "id": "validar-factura",
+      "name": "Validar factura",
+      "description": "Cruza importes y líneas de la factura con el pedido",
+      "tags": ["factura", "erp"],
+      "examples": ["¿La factura F-2026-118 cuadra con el pedido 4471?"]
+    }
+  ]
+}

@@ -3,16 +3,16 @@ To: buzon@empresa-demo.es
 Subject: =?utf-8?q?Reclamaci=C3=B3n?= producto defectuoso
 Message-ID: <03_reclamacion.eml@demo>
 MIME-Version: 1.0
-Content-Type: multipart/mixed; boundary="===============8939150496367860792=="
+Content-Type: multipart/mixed; boundary="===============8789724285611607257=="
 
---===============8939150496367860792==
+--===============8789724285611607257==
 Content-Type: text/plain; charset="utf-8"
 Content-Transfer-Encoding: quoted-printable
 
 Abro una reclamaci=C3=B3n: el producto lleg=C3=B3 defectuoso y solicito la de=
 voluci=C3=B3n.
 
---===============8939150496367860792==
+--===============8789724285611607257==
 Content-Type: application/octet-stream
 Content-Transfer-Encoding: base64
 Content-Disposition: attachment; filename="foto.jpg"
@@ -20,4 +20,4 @@ MIME-Version: 1.0
 
 ZGVtbw==
 
---===============8939150496367860792==--
+--===============8789724285611607257==--

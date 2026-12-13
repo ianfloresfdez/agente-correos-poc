@@ -1,0 +1,39 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "Agente de correos → ERP",
+  "description": "Lee los correos de un buzón compartido, los clasifica y sube el correo con sus adjuntos al ERP. Si duda, lo deja en revisión humana.",
+  "url": "http://localhost/agents/agente-correos-erp",
+  "version": "0.2.0",
+  "provider": {"organization": "Demo", "url": "https://example.com"},
+  "capabilities": {
+    "streaming": false,
+    "extensions": [
+      {
+        "uri": "https://example.com/a2a/ext/gobierno/v1",
+        "description": "Ficha de gobierno del agente",
+        "required": false,
+        "params": {
+          "id": "agente-correos-erp",
+          "estado": "aprobado",
+          "responsable": "Ian Flores",
+          "datos_y_permisos": "Lectura de un buzón compartido (Graph Mail.Read restringido); escritura en ERP",
+          "modelos_permitidos": ["clasificador"],
+          "riesgo_eu_ai_act": "limitado",
+          "supervision_humana": "Sí, si la confianza < 0.7",
+          "presupuesto_mensual_eur": 5
+        }
+      }
+    ]
+  },
+  "defaultInputModes": ["message/rfc822"],
+  "defaultOutputModes": ["application/json"],
+  "skills": [
+    {
+      "id": "clasificar-correo",
+      "name": "Clasificar correo",
+      "description": "Asigna factura, pedido, reclamación, RRHH u otros, con confianza y motivo",
+      "tags": ["correo", "erp", "clasificacion"],
+      "examples": ["Factura F-2026-118 del proveedor X"]
+    }
+  ]
+}
